@@ -1,9 +1,15 @@
 import express from 'express';
+import {createRemoteJWKSet,jwtVerify} from 'jose';
 import { randomBytes, randomUUID, scryptSync, timingSafeEqual } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { runAgent } from './agents.js';
 import { get, create, patch, remove, interviewsFor, sessionAge } from './store.js';
+
+const firebase = process.env.FIREBASE_WEB_API_KEY && process.env.FIREBASE_PROJECT_ID && process.env.FIREBASE_AUTH_DOMAIN
+  ? {apiKey:process.env.FIREBASE_WEB_API_KEY,projectId:process.env.FIREBASE_PROJECT_ID,authDomain:process.env.FIREBASE_AUTH_DOMAIN}
+  : null;
+const firebaseKeys = createRemoteJWKSet(new URL('https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com'));
 
 const app = express();
 app.disable('x-powered-by');
@@ -12,7 +18,7 @@ app.use('/api',(_req,res,next)=>{res.set('Cache-Control','no-store'); next();});
 const cookie = {httpOnly:true,sameSite:'lax',secure:process.env.COOKIE_SECURE === 'true',path:'/'};
 const sessionId = req => req.headers.cookie?.match(/(?:^|;\s*)desk=([a-f0-9]{64})(?:;|$)/)?.[1];
 const field = (value,max) => typeof value === 'string' && value.trim().length <= max ? value.trim() : '';
-const publicUser = user => ({name:user.name,email:user.guest ? '' : user._id,guest:!!user.guest});
+const publicUser = user => ({name:user.name,email:user.guest ? '' : user.email || user._id,guest:!!user.guest});
 
 async function signIn(req,res,user) {
   const oldSession = sessionId(req);
@@ -29,7 +35,7 @@ app.get('/api/config',async (_req,res)=>{
     if (!status.ok) throw new Error('Agent health check failed');
     ({mode} = await status.json());
   }
-  res.json({mode,persistent:!!process.env.MONGO_URL,guestEnabled:process.env.ALLOW_GUEST !== 'false'});
+  res.json({mode,persistent:!!process.env.MONGO_URL,guestEnabled:process.env.ALLOW_GUEST !== 'false',firebase});
 });
 app.post('/api/auth/:action',async(req,res)=>{
   const {action} = req.params;
@@ -41,6 +47,23 @@ app.post('/api/auth/:action',async(req,res)=>{
   if (action === 'guest' && process.env.ALLOW_GUEST !== 'false') {
     const user = {_id:randomUUID(),name:'Guest',guest:true};
     await create('users',user._id,user);
+    return signIn(req,res,user);
+  }
+  if (action === 'google' && firebase) {
+    let payload;
+    try {
+      ({payload} = await jwtVerify(field(req.body?.token,8192),firebaseKeys,{
+        algorithms:['RS256'],audience:firebase.projectId,issuer:`https://securetoken.google.com/${firebase.projectId}`
+      }));
+      if (!payload.sub || !payload.email_verified || payload.firebase?.sign_in_provider !== 'google.com') {
+        throw new Error('Invalid Google identity');
+      }
+    } catch {
+      return res.status(401).json({error:'Google sign-in could not be verified.'});
+    }
+    const id = `firebase:${payload.sub}`;
+    const user = {_id:id,name:field(payload.name,80) || 'User',email:field(payload.email,254)};
+    await create('users',id,user);
     return signIn(req,res,user);
   }
   if (!['register','login'].includes(action)) return res.sendStatus(404);

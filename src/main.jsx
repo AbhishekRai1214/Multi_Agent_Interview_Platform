@@ -96,6 +96,16 @@ function App() {
       <label>Password<input name="password" type="password" autoComplete={register?'new-password':'current-password'} minLength="8" maxLength="128" required/></label>
       <button className="primary" disabled={busy}>{busy ? 'Please wait…' : register ? 'Create account' : 'Sign in'}</button>
       <button className="link" type="button" disabled={busy} onClick={()=>{setRegister(!register);setError('');}}>{register?'Already have an account? Sign in':'Create an account'}</button>
+      {config.firebase && <button className="secondary" type="button" disabled={busy} onClick={()=>run(async()=>{
+        const {getApps,initializeApp}=await import('firebase/app');
+        const {getAuth,inMemoryPersistence,setPersistence,GoogleAuthProvider,signInWithPopup,signOut}=await import('firebase/auth');
+        const auth=getAuth(getApps()[0] || initializeApp(config.firebase));
+        await setPersistence(auth,inMemoryPersistence);
+        const result=await signInWithPopup(auth,new GoogleAuthProvider());
+        try {setUser(await request('/auth/google',{token:await result.user.getIdToken()}));}
+        finally {await signOut(auth);}
+        navigate('dashboard');
+      })}>Continue with Google</button>}
       {config.guestEnabled && <button className="secondary" type="button" disabled={busy} onClick={()=>run(async()=>{setUser(await request('/auth/guest',{}));navigate('dashboard');})}>Continue as guest</button>}
     </form></section>
   </main>;
