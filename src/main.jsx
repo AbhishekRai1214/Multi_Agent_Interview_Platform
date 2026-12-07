@@ -70,11 +70,21 @@ function App() {
   function openInterview(record) {
     setInterview(record);
     setAnswers(record.answers || record.questions.map(()=>'')); 
-    setStep(0);
+    setStep(record.step || 0);
     navigate(record.status === 'Completed' ? 'report' : 'session');
   }
   function remember(record) {
     setRecords(all=>[record,...all.filter(item=>item._id !== record._id)].sort((a,b)=>b.createdAt.localeCompare(a.createdAt)));
+  }
+  function saveDraft(nextStep, exit = false) {
+    speech.current?.abort();
+    window.speechSynthesis?.cancel();
+    return run(async()=>{
+      const record = await request(`/interviews/${interview._id}/draft`,{answers,step:nextStep});
+      remember(record);
+      setStep(nextStep);
+      if (exit) navigate('history');
+    });
   }
   const credits = Math.max(0,150-records.filter(record=>record.creditSlot).length*50);
   const done = records.filter(record=>record.status === 'Completed');
@@ -153,7 +163,7 @@ function App() {
           <form className="panel form" onSubmit={event=>{
             event.preventDefault();
             if (!answers[step].trim()) return setError('Enter an answer before continuing.');
-            if (step<answers.length-1) {speech.current?.abort();window.speechSynthesis?.cancel();setError('');setStep(step+1);return;}
+            if (step<answers.length-1) return saveDraft(step+1);
             run(async()=>{const record=await request(`/interviews/${interview._id}/complete`,{answers});remember(record);openInterview(record);});
           }}>
             <div className="question-meta"><strong>Question {step+1} of {answers.length}</strong><progress value={step+1} max={answers.length}/></div>
@@ -161,8 +171,9 @@ function App() {
             {window.speechSynthesis && <button className="link" type="button" onClick={()=>{window.speechSynthesis.cancel();window.speechSynthesis.speak(new SpeechSynthesisUtterance(interview.questions[step]));}}>Read question aloud</button>}
             <label>Your answer<textarea required rows="7" value={answers[step]} maxLength="4000" onChange={event=>setAnswers(values=>values.map((value,index)=>index===step?event.target.value:value))}/></label>
             <div className="actions">
-              {step>0 && <button className="secondary" type="button" disabled={busy} onClick={()=>{speech.current?.abort();window.speechSynthesis?.cancel();setStep(step-1);setError('');}}>Back</button>}
-              <button className="primary" disabled={busy}>{busy?'Preparing your report…':step===answers.length-1?'Finish interview':'Next question →'}</button>
+              {step>0 && <button className="secondary" type="button" disabled={busy} onClick={()=>saveDraft(step-1)}>Back</button>}
+              <button className="primary" disabled={busy}>{busy?'Please wait…':step===answers.length-1?'Finish interview':'Next question →'}</button>
+              <button className="link" type="button" disabled={busy} onClick={()=>saveDraft(step,true)}>Save and exit</button>
               {(window.SpeechRecognition || window.webkitSpeechRecognition) && <button className="secondary" type="button" disabled={busy} onClick={()=>{
                 speech.current?.abort();
                 const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;

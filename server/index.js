@@ -144,6 +144,19 @@ async function loadInterview(req,res,next) {
   next();
 }
 app.get('/api/interviews/:id',loadInterview,(req,res)=>res.json(req.interview));
+app.post('/api/interviews/:id/draft',loadInterview,async(req,res)=>{
+  const interview = req.interview;
+  const {answers,step} = req.body ?? {};
+  if (!Array.isArray(answers) || answers.length !== interview.questions.length ||
+      answers.some(answer=>typeof answer !== 'string' || answer.length>4000) ||
+      !Number.isInteger(step) || step<0 || step>=answers.length) {
+    return res.status(400).json({error:'Invalid interview draft.'});
+  }
+  const changes = {answers,step};
+  const saved = await patch('interviews',interview._id,{owner:req.user._id,status:'In progress'},changes);
+  if (!saved) return res.status(409).json({error:'This interview has already been completed. Open its report from history.'});
+  res.json({...interview,...changes});
+});
 app.post('/api/interviews/:id/complete',loadInterview,async(req,res)=>{
   const interview = req.interview;
   if (interview.status === 'Completed') return res.json(interview);
