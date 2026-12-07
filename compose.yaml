@@ -1,5 +1,6 @@
 services:
   app:
+    image: interview-desk:local
     build: .
     ports:
       - "${APP_PORT:-3000}:3000"
@@ -21,7 +22,8 @@ services:
       agents:
         condition: service_started
   agents:
-    build: .
+    image: interview-desk:local
+    pull_policy: never
     command: ["node", "server/agents.js"]
     environment:
       AGENT_SECRET: ${AGENT_SECRET:-local-compose-agent}

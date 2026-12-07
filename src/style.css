@@ -54,6 +54,7 @@ p{line-height:1.6}
 .tool{position:relative;min-height:143px;display:grid;align-content:start;justify-items:start;text-align:left;gap:8px;padding:14px 16px;color:inherit}
 .tool:hover{border-color:#749854;background:#fbfdf7}
 .tool-icon{background:#edf5df;color:#45672c;border-radius:8px;padding:5px 8px}
+.brand i,.core span,.tool b{display:inline-block;transform:rotate(-45deg);font-style:normal}
 .tool b{position:absolute;right:13px;top:13px;color:#54723c}
 .panel,.paper{padding:22px;margin-bottom:16px}
 .empty p,.page-title p,.feedback p,.response{color:var(--muted)}

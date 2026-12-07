@@ -4,7 +4,7 @@ import './style.css';
 
 const nav = [
   ['dashboard','Overview','◫'], ['practice','Mock interview','◉'], ['resume','Résumé review','▤'],
-  ['builder','Résumé builder','✎'], ['roadmap','Learning roadmap','↗'], ['history','Interview history','◷']
+  ['builder','Résumé builder','✎'], ['roadmap','Learning roadmap','↵'], ['history','Interview history','◷']
 ];
 
 async function request(path, body, method = body === undefined ? 'GET' : 'POST') {
@@ -107,8 +107,8 @@ function App() {
       <button className="primary" disabled={busy}>{busy ? 'Please wait…' : register ? 'Create account' : 'Sign in'}</button>
       <button className="link" type="button" disabled={busy} onClick={()=>{setRegister(!register);setError('');}}>{register?'Already have an account? Sign in':'Create an account'}</button>
       {config.firebase && <button className="secondary" type="button" disabled={busy} onClick={()=>run(async()=>{
-        const {getApps,initializeApp}=await import('firebase/app');
-        const {getAuth,inMemoryPersistence,setPersistence,GoogleAuthProvider,signInWithPopup,signOut}=await import('firebase/auth');
+        const {getApps,initializeApp}=await import('@firebase/app');
+        const {getAuth,inMemoryPersistence,setPersistence,GoogleAuthProvider,signInWithPopup,signOut}=await import('@firebase/auth');
         const auth=getAuth(getApps()[0] || initializeApp(config.firebase));
         await setPersistence(auth,inMemoryPersistence);
         const result=await signInWithPopup(auth,new GoogleAuthProvider());
@@ -134,7 +134,7 @@ function App() {
       <div className="content">
         {error && <ErrorBox message={error}/>}
         {view==='dashboard' && <>
-          <div className="hero"><div><h1>Get ready for your<br/>next interview.</h1><p>Practice with role-specific questions and review where you can improve.</p><button className="primary" onClick={()=>navigate('practice')}>Start a mock interview <span aria-hidden="true">→</span></button></div><div className="hero-art" aria-hidden="true"><div className="orbit orbit-a"/><div className="orbit orbit-b"/><div className="orbit orbit-c"/><div className="core">↗</div></div></div>
+          <div className="hero"><div><h1>Get ready for your<br/>next interview.</h1><p>Practice with role-specific questions and review where you can improve.</p><button className="primary" onClick={()=>navigate('practice')}>Start a mock interview <span aria-hidden="true">→</span></button></div><div className="hero-art" aria-hidden="true"><div className="orbit orbit-a"/><div className="orbit orbit-b"/><div className="orbit orbit-c"/><div className="core"><span>→</span></div></div></div>
           <div className="stats"><Stat label="Practice credits" value={credits}/><Stat label="Completed" value={done.length}/><Stat label="Average score" value={average===null?'—':average+'%'}/></div>
           <div className="heading"><h2>Preparation tools</h2></div>
           <div className="tools">
@@ -234,11 +234,11 @@ function App() {
     </main>
   </div>;
 }
-function Brand(){return <div className="brand"><span aria-hidden="true">↗</span>Interview Desk</div>;}
+function Brand(){return <div className="brand"><span aria-hidden="true"><i>→</i></span>Interview Desk</div>;}
 function ErrorBox({message}){return <p className="error" role="alert">{message}</p>;}
 function PageTitle({title,text}){return <div className="page-title"><h1>{title}</h1><p>{text}</p></div>;}
 function Stat({label,value}){return <div className="stat"><span>{label}</span><strong>{value}</strong></div>;}
-function Tool({title,icon,description,onClick}){return <button className="tool" onClick={onClick}><span className="tool-icon" aria-hidden="true">{icon}</span><strong>{title}</strong><span>{description}</span><b aria-hidden="true">↗</b></button>;}
+function Tool({title,icon,description,onClick}){return <button className="tool" onClick={onClick}><span className="tool-icon" aria-hidden="true">{icon}</span><strong>{title}</strong><span>{description}</span><b aria-hidden="true">→</b></button>;}
 function Items({items}){return <ul>{items.map((item,index)=><li key={index}>{item}</li>)}</ul>;}
 function Assessment({result}){return <section className="panel assessment"><div><span>Overall score</span><strong>{result.score}<small>/100</small></strong></div><div><h3>Strengths</h3><Items items={result.strengths}/></div><div><h3>What to improve</h3><Items items={result.improvements}/></div></section>;}
 function Roadmap({plan}){
