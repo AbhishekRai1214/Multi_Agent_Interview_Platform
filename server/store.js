@@ -10,7 +10,13 @@ if (redis) {
 }
 const memory = new Map();
 export const sessionAge = 60 * 60 * 24 * 7;
-if (db) await db.collection('sessions').createIndex({expiresAt:1},{expireAfterSeconds:0});
+if (db) {
+  await db.collection('sessions').createIndex({expiresAt:1},{expireAfterSeconds:0});
+  await db.collection('interviews').createIndex({owner:1,creditSlot:1}, {
+    unique:true,partialFilterExpression:{creditSlot:{$exists:true}}
+  });
+  await db.collection('interviews').createIndex({owner:1,createdAt:-1});
+}
 
 export async function get(collection,id) {
   if (collection === 'sessions' && redis) {
@@ -33,6 +39,9 @@ export async function create(collection,id,value) {
   } else {
     const key = `${collection}:${id}`;
     if (memory.has(key)) return false;
+    if (collection === 'interviews' && [...memory.entries()].some(([item,record])=>
+      item.startsWith('interviews:') && record.owner === value.owner && record.creditSlot === value.creditSlot
+    )) return false;
     memory.set(key,{...value,_id:id});
   }
   return true;

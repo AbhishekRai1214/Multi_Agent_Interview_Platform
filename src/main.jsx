@@ -4,7 +4,7 @@ import './style.css';
 
 const nav = [
   ['dashboard','Overview','◫'], ['practice','Mock interview','◉'], ['resume','Résumé review','▤'],
-  ['builder','Résumé builder','✎'], ['history','Interview history','◷']
+  ['builder','Résumé builder','✎'], ['roadmap','Learning roadmap','↗'], ['history','Interview history','◷']
 ];
 
 async function request(path, body, method = body === undefined ? 'GET' : 'POST') {
@@ -35,6 +35,9 @@ function App() {
   const [register,setRegister] = useState(false);
   const [role,setRole] = useState('');
   const [level,setLevel] = useState('Intermediate');
+  const [type,setType] = useState('Technical');
+  const [focus,setFocus] = useState('');
+  const [plan,setPlan] = useState(null);
   const [interview,setInterview] = useState(null);
   const [answers,setAnswers] = useState([]);
   const [step,setStep] = useState(0);
@@ -73,6 +76,7 @@ function App() {
   function remember(record) {
     setRecords(all=>[record,...all.filter(item=>item._id !== record._id)].sort((a,b)=>b.createdAt.localeCompare(a.createdAt)));
   }
+  const credits = Math.max(0,150-records.filter(record=>record.creditSlot).length*50);
   const done = records.filter(record=>record.status === 'Completed');
   const average = done.length ? Math.round(done.reduce((sum,item)=>sum+item.report.score,0)/done.length) : null;
   const navView = view === 'session' ? 'practice' : view === 'report' ? 'history' : view;
@@ -102,7 +106,7 @@ function App() {
       <nav aria-label="Workspace">{nav.map(([id,label,icon])=><button key={id} className={navView===id?'selected':''} aria-current={navView===id?'page':undefined} disabled={busy} onClick={()=>navigate(id)}><span aria-hidden="true">{icon}</span>{label}</button>)}</nav>
       <div className="account"><span className="avatar" aria-hidden="true">{user.name.slice(0,1).toUpperCase()}</span><div><strong>{user.name}</strong><button className="link" disabled={busy} onClick={()=>run(async()=>{
         await request('/auth/logout',{},'POST');
-        setUser(null);setRecords([]);setInterview(null);setResume(blankResume);setText('');setReview(null);setRole('');setAnswers([]);navigate('dashboard');
+        setUser(null);setRecords([]);setInterview(null);setResume(blankResume);setText('');setReview(null);setRole('');setAnswers([]);setFocus('');setPlan(null);navigate('dashboard');
       })}>Sign out</button></div></div>
     </aside>
     <main className="workspace">
@@ -111,7 +115,7 @@ function App() {
         {error && <ErrorBox message={error}/>}
         {view==='dashboard' && <>
           <div className="hero"><div><h1>Get ready for your<br/>next interview.</h1><p>Practice with role-specific questions and review where you can improve.</p><button className="primary" onClick={()=>navigate('practice')}>Start a mock interview <span aria-hidden="true">→</span></button></div><div className="hero-art" aria-hidden="true"><div className="orbit orbit-a"/><div className="orbit orbit-b"/><div className="orbit orbit-c"/><div className="core">↗</div></div></div>
-          <div className="stats"><Stat label="Interviews started" value={records.length}/><Stat label="Completed" value={done.length}/><Stat label="Average score" value={average===null?'—':average+'%'}/></div>
+          <div className="stats"><Stat label="Practice credits" value={credits}/><Stat label="Completed" value={done.length}/><Stat label="Average score" value={average===null?'—':average+'%'}/></div>
           <div className="heading"><h2>Preparation tools</h2></div>
           <div className="tools">
             <Tool title="Mock interview" icon="◉" description="Choose a role and answer four practice questions." onClick={()=>navigate('practice')}/>
@@ -122,22 +126,24 @@ function App() {
           <History records={records.slice(0,3)} open={openInterview}/>
         </>}
         {view==='practice' && <>
-          <PageTitle title="Mock interview" text="Choose a role and difficulty. You’ll answer four questions and receive a report and a four-week practice plan."/>
+          <PageTitle title="Mock interview" text="Choose a role, interview type, and difficulty. You’ll answer four questions and receive a report and practice plan."/>
           <form className="panel form" onSubmit={event=>{
             event.preventDefault();
-            run(async()=>{const record=await request('/interviews',{role,level});remember(record);openInterview(record);});
+            run(async()=>{const record=await request('/interviews',{role,level,type});remember(record);openInterview(record);});
           }}>
             <label>Target role<input value={role} onChange={event=>setRole(event.target.value)} placeholder="e.g. Frontend Developer" required maxLength="100"/></label>
+            <label>Interview type<select value={type} onChange={event=>setType(event.target.value)}>{['Technical','Behavioral','Coding'].map(item=><option key={item}>{item}</option>)}</select></label>
             <label>Difficulty<select value={level} onChange={event=>setLevel(event.target.value)}>{['Beginner','Intermediate','Advanced'].map(item=><option key={item}>{item}</option>)}</select></label>
-            <button className="primary" disabled={busy}>{busy?'Preparing questions…':'Start interview →'}</button>
+            <p>{credits} credits available. Each new interview uses 50 credits.</p>
+            <button className="primary" disabled={busy || credits<50}>{busy?'Preparing questions…':'Start interview →'}</button>
           </form>
         </>}
         {view==='session' && interview && <>
-          <PageTitle title={interview.role} text={`${interview.level} · Mock interview`}/>
+          <PageTitle title={interview.role} text={`${interview.level} · ${interview.type || 'Technical'}`}/>
           <form className="panel form" onSubmit={event=>{
             event.preventDefault();
             if (!answers[step].trim()) return setError('Enter an answer before continuing.');
-            if (step<answers.length-1) {setError('');setStep(step+1);return;}
+            if (step<answers.length-1) {speech.current?.abort();window.speechSynthesis?.cancel();setError('');setStep(step+1);return;}
             run(async()=>{const record=await request(`/interviews/${interview._id}/complete`,{answers});remember(record);openInterview(record);});
           }}>
             <div className="question-meta"><strong>Question {step+1} of {answers.length}</strong><progress value={step+1} max={answers.length}/></div>
@@ -145,7 +151,7 @@ function App() {
             {window.speechSynthesis && <button className="link" type="button" onClick={()=>{window.speechSynthesis.cancel();window.speechSynthesis.speak(new SpeechSynthesisUtterance(interview.questions[step]));}}>Read question aloud</button>}
             <label>Your answer<textarea required rows="7" value={answers[step]} maxLength="4000" onChange={event=>setAnswers(values=>values.map((value,index)=>index===step?event.target.value:value))}/></label>
             <div className="actions">
-              {step>0 && <button className="secondary" type="button" disabled={busy} onClick={()=>{setStep(step-1);setError('');}}>Back</button>}
+              {step>0 && <button className="secondary" type="button" disabled={busy} onClick={()=>{speech.current?.abort();window.speechSynthesis?.cancel();setStep(step-1);setError('');}}>Back</button>}
               <button className="primary" disabled={busy}>{busy?'Preparing your report…':step===answers.length-1?'Finish interview':'Next question →'}</button>
               {(window.SpeechRecognition || window.webkitSpeechRecognition) && <button className="secondary" type="button" disabled={busy} onClick={()=>{
                 speech.current?.abort();
@@ -164,7 +170,7 @@ function App() {
           <PageTitle title="Interview report" text={`${interview.role} · ${date(interview.completedAt)}`}/>
           <Assessment result={interview.report}/>
           <section className="panel"><h2>Question-by-question feedback</h2>{interview.questions.map((question,index)=><div className="feedback" key={index}><h3>{index+1}. {question}</h3><p className="response">{interview.answers[index]}</p><p>{interview.report.feedback[index]}</p></div>)}</section>
-          <section className="panel"><h2>Four-week learning roadmap</h2><div className="weeks">{interview.roadmap.weeks.map((week,index)=><div key={index}><strong className="eyebrow">Week {index+1}</strong><h3>{week.title}</h3><Items items={week.tasks}/></div>)}</div></section>
+          <Roadmap plan={interview.roadmap}/>
         </>}
         {view==='resume' && <>
           <PageTitle title="Résumé review" text="Get a score, strengths, and concrete changes for your target role."/>
@@ -192,6 +198,15 @@ function App() {
             <article className="paper"><h2>{resume.name || 'Your name'}</h2><p>{resume.contact || 'Contact details'}</p>{resumeFields.slice(2).map(([key,label])=>resume[key] && <section key={key}><h3>{label}</h3><p>{resume[key]}</p></section>)}</article>
           </div>
         </>}
+        {view==='roadmap' && <>
+          <PageTitle title="Learning roadmap" text="Build a four-week practice plan for a target role."/>
+          <form className="panel form" onSubmit={event=>{event.preventDefault();run(async()=>setPlan(await request('/roadmap',{role,focus})));}}>
+            <label>Target role<input required value={role} maxLength="100" onChange={event=>{setRole(event.target.value);setPlan(null);}}/></label>
+            <label>What would you like to improve? <small>(optional)</small><textarea rows="3" value={focus} maxLength="500" onChange={event=>{setFocus(event.target.value);setPlan(null);}}/></label>
+            <button className="primary" disabled={busy}>{busy?'Building your plan…':'Generate roadmap →'}</button>
+          </form>
+          {plan && <Roadmap plan={plan}/>}
+        </>}
         {view==='history' && <><PageTitle title="Interview history" text="Resume a session or revisit a completed report."/><History records={records} open={openInterview}/></>}
       </div>
       <footer>Interview Desk{config.persistent===false && ' · Local demo data resets when the server restarts'}</footer>
@@ -205,6 +220,9 @@ function Stat({label,value}){return <div className="stat"><span>{label}</span><s
 function Tool({title,icon,description,onClick}){return <button className="tool" onClick={onClick}><span className="tool-icon" aria-hidden="true">{icon}</span><strong>{title}</strong><span>{description}</span><b aria-hidden="true">↗</b></button>;}
 function Items({items}){return <ul>{items.map((item,index)=><li key={index}>{item}</li>)}</ul>;}
 function Assessment({result}){return <section className="panel assessment"><div><span>Overall score</span><strong>{result.score}<small>/100</small></strong></div><div><h3>Strengths</h3><Items items={result.strengths}/></div><div><h3>What to improve</h3><Items items={result.improvements}/></div></section>;}
+function Roadmap({plan}){
+  return <section className="panel"><h2>Four-week learning roadmap</h2><div className="weeks">{plan.weeks.map((week,index)=><div key={index}><strong className="eyebrow">Week {index+1}</strong><h3>{week.title}</h3><Items items={week.tasks}/></div>)}</div></section>;
+}
 function History({records,open}){
   if (!records.length) return <div className="panel empty"><strong>No interviews yet</strong><p>Your sessions and reports will appear here.</p></div>;
   return <div className="panel history">{records.map(record=><button key={record._id} onClick={()=>open(record)}><div><strong>{record.role}</strong><span>{record.level} · {date(record.createdAt)}</span></div><span className="status">{record.status}{record.report ? ` · ${record.report.score}%` : ''}</span><b aria-hidden="true">→</b></button>)}</div>;

@@ -16,13 +16,25 @@ const workflows = {
     valid: result => score(result.score) && list(result.strengths) && list(result.improvements)
   },
   questions: {
-    instruction: 'Generate exactly 4 role-appropriate mock interview questions for the stated difficulty. Return questions (array of 4 strings).',
-    demo({role, level}) {
+    instruction: 'Generate exactly 4 role-appropriate mock interview questions for the stated difficulty and interview type. For Coding, use self-contained coding problems and ask for a solution, reasoning and complexity. Return questions (array of 4 strings).',
+    demo({role, level, type}) {
       const depth = {
         Beginner: 'Explain one fundamental concept you use in',
         Intermediate: 'Explain a trade-off you have made in',
         Advanced: 'Design a solution for a complex challenge in'
       }[level];
+      if (type === 'Coding') return {questions:[
+        'Write a function that finds the first non-repeating character in a string. Explain the time complexity.',
+        'Given two sorted arrays, return their sorted union without duplicates. Describe how you handle empty arrays.',
+        'Design an algorithm to check whether a string of brackets is balanced. Explain what your data structure stores.',
+        level === 'Advanced' ? 'Design a bounded LRU cache with constant-time reads and writes. Explain its invariants.' : 'Describe the tests you would write for binary search, including boundary cases.'
+      ]};
+      if (type === 'Behavioral') return {questions:[
+        'Tell me about a time you took ownership of a difficult assignment.',
+        'Describe a disagreement on a team and how it was resolved.',
+        'Give an example of challenging feedback you received and how you responded.',
+        'Tell me about a missed deadline. What did you change afterwards?'
+      ]};
       return {questions:[
         `Tell me about a project that prepared you for the ${role} role. What did you personally contribute?`,
         `${depth} ${role} work. How would you demonstrate it with a concrete example?`,

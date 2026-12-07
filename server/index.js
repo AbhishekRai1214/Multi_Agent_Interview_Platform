@@ -89,16 +89,30 @@ app.post('/api/resume/score',async(req,res)=>{
   if (!role || text.length < 40) return res.status(400).json({error:'Enter a target role and at least 40 characters of résumé text.'});
   res.json(await runAgent('resume',{role,text}));
 });
+app.post('/api/roadmap',async(req,res)=>{
+  const role = field(req.body?.role,100);
+  const focus = field(req.body?.focus,500);
+  if (!role) return res.status(400).json({error:'Enter a target role.'});
+  res.json(await runAgent('roadmap',{role,improvements:focus ? [focus] : []}));
+});
 app.get('/api/interviews',async(req,res)=>res.json(await interviewsFor(req.user._id)));
 app.post('/api/interviews',async(req,res)=>{
   const role = field(req.body?.role,100);
   const level = field(req.body?.level,20);
+  const type = field(req.body?.type ?? 'Technical',20);
+  if (!['Technical','Behavioral','Coding'].includes(type)) return res.status(400).json({error:'Select an interview type.'});
   if (!role || !['Beginner','Intermediate','Advanced'].includes(level)) return res.status(400).json({error:'Enter a target role and select a difficulty.'});
-  const {questions} = await runAgent('questions',{role,level});
+  const occupied = new Set((await interviewsFor(req.user._id)).map(item=>item.creditSlot));
+  if ([1,2,3].every(slot=>occupied.has(slot))) return res.status(409).json({error:'You have used all 150 practice credits.'});
+  const {questions} = await runAgent('questions',{role,level,type});
   const id = randomUUID();
-  const interview = {_id:id,owner:req.user._id,role,level,questions,status:'In progress',createdAt:new Date().toISOString()};
-  await create('interviews',id,interview);
-  res.status(201).json(interview);
+  const interview = {_id:id,owner:req.user._id,role,level,type,questions,status:'In progress',createdAt:new Date().toISOString()};
+  for (const creditSlot of [1,2,3]) {
+    if (!occupied.has(creditSlot) && await create('interviews',id,{...interview,creditSlot})) {
+      return res.status(201).json({...interview,creditSlot});
+    }
+  }
+  res.status(409).json({error:'You have used all 150 practice credits.'});
 });
 async function loadInterview(req,res,next) {
   const interview = await get('interviews',req.params.id);
