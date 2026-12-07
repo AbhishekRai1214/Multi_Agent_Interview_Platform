@@ -69,7 +69,7 @@ function App() {
   }
   function openInterview(record) {
     setInterview(record);
-    setAnswers(record.answers || record.questions.map(()=>'')); 
+    setAnswers(record.answers || record.questions.map(()=>''));
     setStep(record.step || 0);
     navigate(record.status === 'Completed' ? 'report' : 'session');
   }
