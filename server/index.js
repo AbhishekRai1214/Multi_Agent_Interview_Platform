@@ -178,4 +178,6 @@ app.use((error,_req,res,_next)=>{
   const status = error.status || 502;
   res.status(status).json({error:status === 413 ? 'The upload is too large.' : status === 400 ? 'Invalid request.' : 'The service could not complete your request. Please retry.'});
 });
-app.listen(process.env.PORT || 3000,'0.0.0.0',()=>console.log('Interview Desk API ready'));
+const server = app.listen(Number(process.env.PORT || 3000), '0.0.0.0', () => {
+  console.log(`Interview Desk API ready on port ${server.address().port}`);
+});
